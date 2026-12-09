@@ -1,19 +1,3 @@
-import { randomInt } from "node:crypto";
-import type { APIGatewayProxyResultV2 } from "aws-lambda";
-
-/**
- * Single-table design (table name comes from the TABLE_NAME env var):
- *
- *   PK            SK                 attributes
- *   LINK#<code>   META               url, createdAt, clicks
- *   LINK#<code>   DAY#2026-11-30     count
- *   LINK#<code>   COUNTRY#US         count
- *
- * One Query on PK returns everything the stats page needs.
- */
-export const TABLE_NAME = process.env.TABLE_NAME ?? "";
-export const linkKey = (code: string) => `LINK#${code}`;
-
 const ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/l/I
 export const CODE_LENGTH = 7;
 export const ALIAS_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
@@ -21,9 +5,10 @@ export const RESERVED = new Set(["api", "r", "s", "stats", "admin", "index", "as
 export const MAX_URL_LENGTH = 2048;
 
 export function generateCode(length = CODE_LENGTH): string {
-  let out = "";
-  for (let i = 0; i < length; i++) out += ALPHABET[randomInt(ALPHABET.length)];
-  return out;
+  // Web Crypto works in both Workers and Node. With 32-bit values the modulo bias
+  // over a 57-character alphabet is around 1 in 75 million, which is negligible.
+  const values = crypto.getRandomValues(new Uint32Array(length));
+  return Array.from(values, (v) => ALPHABET[v % ALPHABET.length]).join("");
 }
 
 /** Returns a normalized http(s) URL, or an error message. */
@@ -50,12 +35,4 @@ export function validateAlias(input: unknown): { alias?: string } | { error: str
   }
   if (RESERVED.has(input.toLowerCase())) return { error: "that alias is reserved" };
   return { alias: input };
-}
-
-export function json(statusCode: number, body: unknown): APIGatewayProxyResultV2 {
-  return {
-    statusCode,
-    headers: { "content-type": "application/json", "cache-control": "no-store" },
-    body: JSON.stringify(body),
-  };
 }

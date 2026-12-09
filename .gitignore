@@ -1,5 +1,4 @@
 node_modules/
-cdk.out/
-outputs.json
-*.js.map
+.wrangler/
+.dev.vars*
 .DS_Store

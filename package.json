@@ -1,26 +1,19 @@
 {
   "name": "snip",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Serverless URL shortener with click analytics, built on AWS with CDK",
-  "type": "commonjs",
+  "description": "URL shortener with click analytics on Cloudflare Workers and D1",
   "scripts": {
-    "build": "tsc --noEmit",
-    "synth": "cdk synth",
-    "deploy": "cdk deploy --require-approval never --outputs-file outputs.json",
-    "destroy": "cdk destroy --force",
-    "test": "tsx --test test/*.test.ts"
+    "dev": "wrangler d1 migrations apply snip --local && wrangler dev",
+    "deploy": "wrangler d1 migrations apply snip --remote && wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "types": "wrangler types"
   },
   "devDependencies": {
-    "@aws-sdk/client-dynamodb": "^3.700.0",
-    "@aws-sdk/lib-dynamodb": "^3.700.0",
-    "@types/aws-lambda": "^8.10.145",
     "@types/node": "^22.10.0",
-    "aws-cdk": "^2.170.0",
-    "aws-cdk-lib": "^2.170.0",
-    "constructs": "^10.4.2",
-    "esbuild": "^0.28.2",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "wrangler": "^4.0.0"
   }
 }

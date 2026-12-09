@@ -1,76 +1,75 @@
-# Snip: a serverless URL shortener on AWS
+# Snip: a URL shortener on Cloudflare's edge
 
-Snip turns long URLs into short links and records every click by day and by country. It is fully serverless: it costs almost nothing when idle and scales automatically with traffic. The whole stack is defined in TypeScript with **AWS CDK**.
+Snip turns long URLs into short links and records every click by day and by country. The whole app (static site, API and redirects) is a single **Cloudflare Worker** backed by a **D1** SQL database. It runs in Cloudflare's data centers worldwide and fits within the free tier.
 
-**Live demo:** `https://<your-distribution>.cloudfront.net` *(replace after deploy)*
+**Live demo:** `https://snip.<your-subdomain>.workers.dev` *(replace after deploy)*
 
 ## Architecture
 
 ```
-                 ┌──────────────── Amazon CloudFront ────────────────┐
-                 │  one HTTPS domain · HTTP/3 · security headers      │
-   browser ────▶ │                                                    │
-                 │  /*      ──▶ S3 (private, Origin Access Control)   │  static site
-                 │  /api/*  ──┐                                       │
-                 │  /r/*    ──┴▶ API Gateway (HTTP API, throttled)     │
-                 └───────────────────────┬────────────────────────────┘
-                                         │
-                   ┌─────────────────────┼─────────────────────┐
-                   ▼                     ▼                     ▼
-             λ Shorten              λ Redirect               λ Stats
-             PutItem                UpdateItem (atomic)      Query
-                   └─────────────────────┼─────────────────────┘
-                                         ▼
-                              Amazon DynamoDB (on-demand)
+                ┌──────────────── Cloudflare edge (300+ cities) ────────────────┐
+                │                                                               │
+  browser ────▶ │  /, /app.js, /style.css ──▶ Static Assets (web/)              │
+                │                                                               │
+                │  POST /api/links ───────┐                                     │
+                │  GET  /api/links/:code/stats ──▶ Worker (src/index.ts) ──▶ D1 │
+                │  GET  /r/:code ─────────┘        rate limiter                 │
+                └───────────────────────────────────────────────────────────────┘
 ```
 
-| Route | Lambda | What it does |
-|---|---|---|
-| `POST /api/links` | `shorten` | Validates the URL and writes the link with a conditional put, so codes and aliases never collide |
-| `GET /r/{code}` | `redirect` | Increments the click counter and reads the URL in **one** atomic `UpdateItem`, then returns a 302 |
-| `GET /api/links/{code}/stats` | `stats` | Fetches the link's metadata and all its counters with a **single** `Query` |
+| Route | What it does |
+|---|---|
+| `POST /api/links` | Validates the URL, applies a per-IP rate limit (10 per minute), and inserts the link with `ON CONFLICT DO NOTHING`, so codes and aliases never collide |
+| `GET /r/:code` | Increments the counter and reads the URL in **one** atomic `UPDATE … RETURNING`, then returns a 302 |
+| `GET /api/links/:code/stats` | Returns the link, 30 days of clicks and the top countries from **one** batched round trip |
 
-### DynamoDB single-table design
+### Schema (D1 / SQLite)
 
-| PK | SK | Attributes |
-|---|---|---|
-| `LINK#abc1234` | `META` | `url`, `createdAt`, `clicks` |
-| `LINK#abc1234` | `DAY#2026-11-30` | `count` |
-| `LINK#abc1234` | `COUNTRY#US` | `count` |
+```sql
+links          (code PK, url, created_at, clicks)
+daily_clicks   (code, day,     count)  PK (code, day)
+country_clicks (code, country, count)  PK (code, country)
+```
 
-Each link's data sits in one item collection, so the stats page costs a single read. Counters use `ADD`, so concurrent clicks never conflict. Country data comes from CloudFront's `CloudFront-Viewer-Country` header, so no IP addresses are ever stored.
+See [`migrations/0001_init.sql`](migrations/0001_init.sql).
 
 ## Design decisions
 
-- **One domain through CloudFront.** The site and the API share an origin, so there is no CORS, and the S3 bucket stays fully private behind Origin Access Control.
-- **Least-privilege IAM.** Each function gets only the one DynamoDB action it uses (`PutItem`, `UpdateItem` or `Query`).
-- **Cost controls.** On-demand DynamoDB, arm64 Lambdas, API stage throttling (25 rps, burst of 50), CloudFront PriceClass 100 and 2-week log retention.
-- **Safety.** Only `http`/`https` targets are accepted (so `javascript:` and `data:` URLs are rejected), URLs are capped at 2,048 characters, and some aliases are reserved.
-- **Analytics never block the redirect.** The day and country counters are written in parallel with `Promise.allSettled`.
-- **Clean teardown.** Every resource uses `RemovalPolicy.DESTROY`, so `npm run destroy` removes everything.
+- **Redirects never wait for analytics.** The day and country counters are written with `ctx.waitUntil()` *after* the 302 has been sent.
+- **Atomic counters.** Upserts of the form `INSERT … ON CONFLICT DO UPDATE SET count = count + 1` stay correct under concurrent clicks.
+- **Privacy.** Country comes from Cloudflare's `request.cf.country`. IP addresses are never stored; the IP is only used as the rate-limit key.
+- **Safety.** Only `http`/`https` targets are allowed (`javascript:` and `data:` are rejected), URLs are capped at 2,048 characters, some aliases are reserved, and link creation is rate-limited.
+- **No build step for the frontend.** It's plain HTML, CSS and JS in `web/`, served as static assets.
 
 ## Run it yourself
 
-Requirements: Node 20+ and AWS credentials (`aws configure`).
+Requirements: Node 20+ and a free Cloudflare account.
 
 ```bash
 npm install
-npm test                         # unit tests for validation and code generation
-npx cdk bootstrap                # once per account and region
-npm run deploy                   # prints SiteUrl when done (~5 min, mostly CloudFront)
-npm run destroy                  # tear it all down
+npm test                          # unit tests for validation and code generation
+npm run dev                       # local Worker + local D1 at http://localhost:8787
+```
+
+Deploy:
+
+```bash
+npx wrangler login
+npx wrangler d1 create snip       # paste the database_id it prints into wrangler.jsonc
+npm run deploy                    # applies migrations, then deploys
 ```
 
 ## Project layout
 
 ```
-bin/app.ts           CDK entry point
-lib/snip-stack.ts    all infrastructure (DynamoDB, Lambda, API Gateway, S3, CloudFront)
-lambda/              TypeScript handlers, bundled with esbuild
-web/                 static frontend (vanilla JS, no build step)
+src/index.ts         Worker: routing, API, redirects
+src/validate.ts      URL/alias validation and code generation
+migrations/          D1 schema
+web/                 static frontend (vanilla JS)
 test/                unit tests (node:test)
+wrangler.jsonc       Worker, D1, assets and rate-limit configuration
 ```
 
-## Cost
+## History
 
-At portfolio-level traffic, this runs within the AWS Free Tier or costs a few cents a month. Every service is billed per request, with no always-on servers.
+Snip was first built on AWS with CDK (CloudFront, S3, API Gateway, Lambda and DynamoDB). That version is in the first commit of this repo. Moving it to Cloudflare cut the app from six services to one Worker and one database.

@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "snip",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+
+  // Files in web/ are served straight from Cloudflare's edge. Requests that match
+  // no file (/api/*, /r/*) fall through to the Worker in src/index.ts.
+  "assets": { "directory": "./web" },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "snip",
+      "database_id": "00000000-0000-0000-0000-000000000000", // replaced by `wrangler d1 create`
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Caps link creation at 10 per minute per IP so nobody can flood the database.
+  "ratelimits": [
+    { "name": "CREATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ]
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALIAS_PATTERN, CODE_LENGTH, generateCode, validateAlias, validateUrl } from "../lambda/shared";
+import { ALIAS_PATTERN, CODE_LENGTH, generateCode, validateAlias, validateUrl } from "../src/validate";
 
 test("generateCode returns a valid, URL-safe code", () => {
   for (let i = 0; i < 1000; i++) {
