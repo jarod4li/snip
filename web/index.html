@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Snip — serverless link shortener</title>
+  <meta name="description" content="A serverless URL shortener with click analytics, running on AWS Lambda, DynamoDB and CloudFront." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff7a45'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>s/</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><span class="logo">s/</span>Snip</a>
+    <a class="ghost" href="#how">How it works</a>
+  </header>
+
+  <main>
+    <div id="banner" class="banner" hidden></div>
+
+    <!-- Shorten view -->
+    <section id="home">
+      <h1>Short links,<br /><span class="accent">real-time analytics.</span></h1>
+      <p class="lede">Paste a long URL, get a short one, and watch every click land — by day and by country.</p>
+
+      <form id="shorten" class="card form" autocomplete="off">
+        <label class="field grow">
+          <span>Long URL</span>
+          <input id="url" type="url" inputmode="url" placeholder="https://example.com/a/very/long/path" required maxlength="2048" />
+        </label>
+        <label class="field alias">
+          <span>Custom alias <em>(optional)</em></span>
+          <div class="prefix"><span id="prefix">/r/</span><input id="alias" pattern="[A-Za-z0-9_\-]{3,32}" placeholder="my-link" maxlength="32" /></div>
+        </label>
+        <button id="submit" type="submit" class="primary">Shorten</button>
+        <p id="formError" class="error" role="alert" hidden></p>
+      </form>
+
+      <div id="result" class="card result" hidden>
+        <div>
+          <span class="label">Your short link</span>
+          <a id="shortLink" class="short" target="_blank" rel="noopener"></a>
+        </div>
+        <div class="actions">
+          <button id="copy" class="secondary">Copy</button>
+          <a id="statsLink" class="secondary">View stats</a>
+        </div>
+      </div>
+
+      <section id="recentWrap" hidden>
+        <h2>Your recent links</h2>
+        <ul id="recent" class="recent"></ul>
+      </section>
+    </section>
+
+    <!-- Stats view -->
+    <section id="stats" hidden>
+      <a href="/" class="back">← Shorten another</a>
+      <div class="stats-head">
+        <div>
+          <span class="label">Stats for</span>
+          <h1 id="sCode" class="mono"></h1>
+          <a id="sUrl" class="target" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+        <button id="refresh" class="secondary">Refresh</button>
+      </div>
+
+      <div class="tiles">
+        <div class="card tile"><span class="label">Total clicks</span><strong id="tTotal">–</strong></div>
+        <div class="card tile"><span class="label">Last 7 days</span><strong id="tWeek">–</strong></div>
+        <div class="card tile"><span class="label">Created</span><strong id="tCreated">–</strong></div>
+      </div>
+
+      <div class="card chart-card">
+        <h2>Clicks, last 30 days</h2>
+        <div id="chart" class="chart"></div>
+      </div>
+
+      <div class="card">
+        <h2>Top countries</h2>
+        <ul id="countries" class="bars"></ul>
+      </div>
+    </section>
+
+    <section id="how" class="how">
+      <h2>How it works</h2>
+      <ol class="arch">
+        <li><b>CloudFront</b> serves everything from one HTTPS domain and routes by path.</li>
+        <li><b>S3</b> holds this static page, private behind Origin Access Control.</li>
+        <li><b>API Gateway</b> (HTTP API) sends <code>/api/*</code> and <code>/r/*</code> to three <b>Lambda</b> functions on arm64.</li>
+        <li><b>DynamoDB</b> stores links and atomic click counters in a single-table design.</li>
+        <li>All of it is defined in TypeScript with <b>AWS CDK</b> and deploys with one command.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer>Built on AWS · CloudFront · S3 · API Gateway · Lambda · DynamoDB · CDK</footer>
+  <script src="app.js"></script>
+</body>
+</html>
