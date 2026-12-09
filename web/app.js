@@ -159,7 +159,6 @@ const params = new URLSearchParams(location.search);
 const statsCode = params.get("s");
 const missing = params.get("missing");
 
-$("prefix").textContent = `${location.host}/r/`;
 if (missing) {
   $("banner").textContent = `There's no short link called “${missing}”. Want to create it?`;
   $("banner").hidden = false;

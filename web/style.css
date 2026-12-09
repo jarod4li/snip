@@ -70,8 +70,9 @@ input {
 input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .prefix { display: flex; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
 .prefix:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.prefix span { padding-left: 12px; color: var(--muted); font-family: ui-monospace, monospace; font-size: 14px; margin: 0; }
-.prefix input { border: 0; box-shadow: none; padding-left: 2px; background: transparent; }
+.prefix span { padding-left: 12px; color: var(--muted); font-family: ui-monospace, monospace; font-size: 14px; margin: 0; white-space: nowrap; flex: none; }
+.prefix input { border: 0; box-shadow: none; padding-left: 2px; background: transparent; min-width: 0; flex: 1; }
+.field { min-width: 0; }
 
 button, .secondary { font: inherit; cursor: pointer; border-radius: 10px; padding: 11px 18px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .primary { background: var(--accent); color: #fff; border: 0; font-weight: 600; }
