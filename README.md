@@ -2,7 +2,7 @@
 
 Snip turns long URLs into short links and records every click by day and by country. The whole app (static site, API and redirects) is a single **Cloudflare Worker** backed by a **D1** SQL database. It runs in Cloudflare's data centers worldwide and fits within the free tier.
 
-**Live demo:** `https://snip.<your-subdomain>.workers.dev` *(replace after deploy)*
+**Live demo:** https://snip.jarod4li.workers.dev
 
 ## Architecture
 

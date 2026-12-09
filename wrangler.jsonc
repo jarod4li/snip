@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "snip",
-      "database_id": "00000000-0000-0000-0000-000000000000", // replaced by `wrangler d1 create`
+      "database_id": "a6209ce5-5865-4902-a655-fd87bfc23804",
       "migrations_dir": "migrations"
     }
   ],
